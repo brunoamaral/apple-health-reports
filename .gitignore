@@ -10,4 +10,4 @@ wheels/
 .venv
 
 # Personal data
-apple-health-data/
+apple_health_export/
