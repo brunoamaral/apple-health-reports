@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Apple Health Reports</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>🏥 Apple Health Reports</h1>
+        <p>Analyze your health data with beautiful visualizations</p>
+      </header>
+
+      <div id="errorAlert" class="alert alert-error"></div>
+
+      <div class="card">
+        <!-- Tab Selection -->
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="view">
+            📊 View Data
+          </button>
+          <button class="tab-btn" data-tab="import">
+            📥 Import
+          </button>
+        </div>
+
+        <!-- View Data Tab -->
+        <div id="viewTab" class="tab-content active">
+          <h2>📊 View Your Health Data</h2>
+
+          <!-- View Selection Sub-tabs -->
+          <div class="tabs">
+            <button class="tab-btn active" data-view="daily">
+              📅 Daily View
+            </button>
+            <button class="tab-btn" data-view="monthly">
+              📈 Monthly View
+            </button>
+          </div>
+
+          <!-- Controls -->
+          <div class="controls">
+            <div class="form-group">
+              <label for="metricType">📱 Metric Type</label>
+              <select id="metricType">
+                <option value="">Loading...</option>
+              </select>
+            </div>
+
+            <!-- Daily View Controls -->
+            <div class="form-group" id="dailyControls">
+              <label for="startDate">Start Date</label>
+              <div class="date-picker-wrapper">
+                <input type="text" id="startDate" class="date-input" placeholder="Select start date" readonly />
+                <button type="button" class="date-picker-btn" id="startDateBtn" title="Open calendar">📅</button>
+                <div class="date-picker-calendar" id="startDateCalendar"></div>
+              </div>
+            </div>
+
+            <div class="form-group" id="dailyControls2">
+              <label for="endDate">End Date</label>
+              <div class="date-picker-wrapper">
+                <input type="text" id="endDate" class="date-input" placeholder="Select end date" readonly />
+                <button type="button" class="date-picker-btn" id="endDateBtn" title="Open calendar">📅</button>
+                <div class="date-picker-calendar" id="endDateCalendar"></div>
+              </div>
+            </div>
+
+            <!-- Monthly View Controls -->
+            <div class="form-group" id="monthlyControls" style="display: none;">
+              <label for="monthYear">Select Months (Click to toggle)</label>
+              <div class="date-picker-wrapper">
+                <input type="text" id="monthYear" class="date-input" placeholder="Select months" readonly />
+                <button type="button" class="date-picker-btn" id="monthYearBtn" title="Open calendar">📅</button>
+                <div class="date-picker-calendar" id="monthYearCalendar"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Import Data Tab -->
+        <div id="importTab" class="tab-content">
+          <h2>📥 Import Health Data</h2>
+          <p class="import-description">Upload a new Apple Health export (export.xml) to update the database with your latest health data.</p>
+          <div class="import-container">
+            <input type="file" id="importFile" accept=".xml" style="display: none;" />
+            <button class="btn btn-primary" id="importBtn">
+              📤 Choose Apple Health Export (export.xml)
+            </button>
+            <div id="importProgress" class="import-progress" style="display: none;">
+              <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+              <p id="progressText" class="progress-text">Uploading...</p>
+            </div>
+            <div id="importStatus" class="import-status"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Content Area -->
+      <div id="content" class="card">
+        <div id="chartContainer" class="chart-container" style="display: none;">
+          <h3>📈 Trend Analysis</h3>
+          <canvas id="trendChart"></canvas>
+        </div>
+        <div class="empty-state">
+          <p>👋 Select a metric and date range to get started</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Handle main tab switching (View Data vs Import)
+      document.addEventListener("DOMContentLoaded", () => {
+        const mainTabBtns = document.querySelectorAll(".tabs .tab-btn[data-tab]");
+        const mainTabs = document.querySelectorAll(".tab-content");
+
+        // Initialize: set up initial visibility
+        document.getElementById("viewTab").style.display = "block";
+        document.getElementById("importTab").style.display = "none";
+
+        mainTabBtns.forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            const tabName = e.target.dataset.tab;
+            
+            // Remove active class from all main tabs and buttons
+            mainTabBtns.forEach((b) => b.classList.remove("active"));
+            mainTabs.forEach((t) => t.style.display = "none");
+            
+            // Add active class to clicked button and show corresponding tab
+            e.target.classList.add("active");
+            document.getElementById(tabName + "Tab").style.display = "block";
+          });
+        });
+
+        // Handle view sub-tab switching (Daily vs Monthly)
+        const viewTabBtns = document.querySelectorAll(".tab-btn[data-view]");
+        const dailyControls = document.querySelectorAll("#dailyControls, #dailyControls2");
+        const monthlyControls = document.getElementById("monthlyControls");
+
+        viewTabBtns.forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            const view = e.target.dataset.view;
+            
+            // Remove active class from all view buttons
+            viewTabBtns.forEach((b) => b.classList.remove("active"));
+            e.target.classList.add("active");
+            
+            if (view === "daily") {
+              dailyControls.forEach((el) => (el.style.display = "flex"));
+              monthlyControls.style.display = "none";
+            } else if (view === "monthly") {
+              dailyControls.forEach((el) => (el.style.display = "none"));
+              monthlyControls.style.display = "flex";
+            }
+          });
+        });
+      });
+    </script>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>
