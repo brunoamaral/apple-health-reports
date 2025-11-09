@@ -8,6 +8,9 @@ wheels/
 
 # Virtual environments
 .venv
-
+# MacOs
+.DS_Store
 # Personal data
 apple_health_export/
+db/
+
