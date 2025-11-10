@@ -355,6 +355,7 @@ class MonthPicker {
 
 class HealthDataApp {
   constructor() {
+    console.log("HealthDataApp constructor called");
     this.currentMetricType = "step_count";
     this.currentView = "daily"; // daily, monthly
     this.chartAggregation = "daily"; // daily, weekly - for monthly view charts
@@ -365,6 +366,8 @@ class HealthDataApp {
     this.monthPicker = null;
     this.lastAggregatedDays = null; // Store last aggregated data for re-rendering
     this.lastSelectedMonths = null;
+    this.lastChartData = null; // Store last chart data for CSV download
+    this.lastChartMetadata = null; // Store metadata like metric type and date range
     this.init();
   }
 
@@ -465,6 +468,7 @@ class HealthDataApp {
   }
 
   setupEventListeners() {
+    console.log("Setting up event listeners...");
     // Initialize date pickers
     this.startDatePicker = new DatePicker('startDate', 'startDateBtn', 'startDateCalendar');
     this.endDatePicker = new DatePicker('endDate', 'endDateBtn', 'endDateCalendar');
@@ -544,6 +548,16 @@ class HealthDataApp {
         }
       });
     };
+
+    // Download CSV button - use event delegation since button is created dynamically
+    const self = this;
+    document.addEventListener("click", (e) => {
+      console.log("Document click detected on:", e.target.id, e.target.tagName);
+      if (e.target.id === "downloadCsvBtn" || e.target.closest("#downloadCsvBtn")) {
+        console.log("Download button clicked - calling method");
+        self.downloadChartDataAsCSV();
+      }
+    });
   }
 
   async loadMetricTypes() {
@@ -723,6 +737,15 @@ class HealthDataApp {
     const metricType = data.metric_type;
     const metricLabel = this.getMetricLabel(metricType);
 
+    // Store chart data for CSV download
+    this.lastChartData = chartData;
+    this.lastChartMetadata = {
+      metricType: metricType,
+      metricLabel: metricLabel,
+      startDate: data.start_date || null,
+      endDate: data.end_date || null
+    };
+
     const chartContainer = document.getElementById("chartContainer");
     const canvas = document.getElementById("trendChart");
 
@@ -897,7 +920,12 @@ class HealthDataApp {
           <button class="chart-view-btn" data-view="weekly">📊 Weekly</button>
         </div>
         <div id="chartContainer" class="chart-container" style="display: none;">
-          <h3>📈 Trend Analysis</h3>
+          <div class="chart-header">
+            <h3>📈 Trend Analysis</h3>
+            <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
+              📥 Download CSV
+            </button>
+          </div>
           <canvas id="trendChart"></canvas>
         </div>
         <div class="empty-state">
@@ -922,7 +950,12 @@ class HealthDataApp {
         <button class="chart-view-btn" data-view="weekly">📊 Weekly</button>
       </div>
       <div id="chartContainer" class="chart-container" style="display: none;">
-        <h3>📈 Trend Analysis</h3>
+        <div class="chart-header">
+          <h3>📈 Trend Analysis</h3>
+          <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
+            📥 Download CSV
+          </button>
+        </div>
         <canvas id="trendChart"></canvas>
       </div>
 
@@ -992,7 +1025,12 @@ class HealthDataApp {
     if (days.length === 0) {
       content.innerHTML = `
         <div id="chartContainer" class="chart-container" style="display: none;">
-          <h3>📈 Trend Analysis</h3>
+          <div class="chart-header">
+            <h3>📈 Trend Analysis</h3>
+            <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
+              📥 Download CSV
+            </button>
+          </div>
           <canvas id="trendChart"></canvas>
         </div>
         <div class="empty-state">
@@ -1010,7 +1048,12 @@ class HealthDataApp {
 
     let html = `
       <div id="chartContainer" class="chart-container" style="display: none;">
-        <h3>📈 Trend Analysis</h3>
+        <div class="chart-header">
+          <h3>📈 Trend Analysis</h3>
+          <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
+            📥 Download CSV
+          </button>
+        </div>
         <canvas id="trendChart"></canvas>
       </div>
 
@@ -1066,7 +1109,12 @@ class HealthDataApp {
           <button class="chart-view-btn" data-view="weekly">📊 Weekly</button>
         </div>
         <div id="chartContainer" class="chart-container" style="display: none;">
-          <h3>📈 Trend Analysis</h3>
+          <div class="chart-header">
+            <h3>📈 Trend Analysis</h3>
+            <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
+              📥 Download CSV
+            </button>
+          </div>
           <canvas id="trendChart"></canvas>
         </div>
         <div class="empty-state">
@@ -1098,7 +1146,12 @@ class HealthDataApp {
         <button class="chart-view-btn" data-view="weekly">📊 Weekly</button>
       </div>
       <div id="chartContainer" class="chart-container" style="display: none;">
-        <h3>📈 Trend Analysis</h3>
+        <div class="chart-header">
+          <h3>📈 Trend Analysis</h3>
+          <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
+            📥 Download CSV
+          </button>
+        </div>
         <canvas id="trendChart"></canvas>
       </div>
 
@@ -1435,6 +1488,54 @@ class HealthDataApp {
 
   hideLoading() {
     // Already handled by rendering functions
+  }
+
+  downloadChartDataAsCSV() {
+    console.log("Download button clicked");
+    console.log("lastChartData:", this.lastChartData);
+    console.log("lastChartMetadata:", this.lastChartMetadata);
+    
+    if (!this.lastChartData || this.lastChartData.length === 0) {
+      alert("No chart data available to download");
+      return;
+    }
+
+    const metadata = this.lastChartMetadata;
+    const metricLabel = metadata.metricLabel;
+    
+    // Prepare CSV content
+    let csvContent = "Date,Value\n";
+    
+    this.lastChartData.forEach(row => {
+      const date = row.date;
+      const value = row.total;
+      csvContent += `${date},${value}\n`;
+    });
+
+    // Create blob and download
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    
+    // Generate filename with metric and date range
+    let filename = `health-data-${metricLabel.toLowerCase().replace(/\s+/g, '-')}`;
+    if (metadata.startDate && metadata.endDate) {
+      filename += `-${metadata.startDate}-to-${metadata.endDate}`;
+    }
+    filename += `.csv`;
+    
+    console.log("Generated filename:", filename);
+    console.log("CSV content length:", csvContent.length);
+    
+    link.setAttribute("href", url);
+    link.setAttribute("download", filename);
+    link.style.visibility = "hidden";
+    
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    console.log("Download triggered");
   }
 
   showError(message) {
