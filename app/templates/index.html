@@ -106,7 +106,19 @@
       <div id="content" class="card">
         <div id="chartContainer" class="chart-container" style="display: none;">
           <div class="chart-header">
-            <h3>📈 Trend Analysis</h3>
+            <div class="chart-title-and-controls">
+              <h3>📈 Trend Analysis</h3>
+              <div class="trend-line-controls">
+                <label>
+                  <input type="radio" name="trendLine" value="linear" checked />
+                  Linear Regression
+                </label>
+                <label>
+                  <input type="radio" name="trendLine" value="lowess" />
+                  LOWESS
+                </label>
+              </div>
+            </div>
             <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
               📥 Download CSV
             </button>

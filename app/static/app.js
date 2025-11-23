@@ -359,6 +359,7 @@ class HealthDataApp {
     this.currentMetricType = "step_count";
     this.currentView = "daily"; // daily, monthly
     this.chartAggregation = "daily"; // daily, weekly - for monthly view charts
+    this.trendLineType = "linear"; // linear, lowess - type of trend line to display
     this.metricTypes = [];
     this.trendChart = null; // Store chart instance for cleanup
     this.startDatePicker = null;
@@ -457,6 +458,70 @@ class HealthDataApp {
     return yValues.map((_, index) => slope * index + intercept);
   }
 
+  /**
+   * Calculate LOWESS (Locally Weighted Scatterplot Smoothing) trend line
+   * @param {Array<number>} yValues - The original data points
+   * @param {number} frac - Fraction of data to use in each local regression (default: 0.3)
+   * @returns {Array<number>} - Array of LOWESS smoothed values
+   */
+  calculateLowess(yValues, frac = 0.3) {
+    console.log("calculateLowess called with:", {yValues, frac, length: yValues?.length});
+    if (!yValues || yValues.length < 2) {
+      console.log("Early return - insufficient data");
+      return yValues || [];
+    }
+
+    // Ensure all values are valid numbers
+    const validatedValues = yValues.map(v => {
+      const num = Number(v);
+      return isNaN(num) ? 0 : num;
+    });
+    console.log("Validated values:", {original: yValues, validated: validatedValues});
+
+    const n = validatedValues.length;
+    const result = new Array(n);
+
+    // Number of points to use in each local regression
+    const numPoints = Math.max(3, Math.ceil(n * frac));
+
+    for (let i = 0; i < n; i++) {
+      // Create array of distances from current point
+      const distances = [];
+      for (let j = 0; j < n; j++) {
+        distances.push({
+          index: j,
+          distance: Math.abs(i - j),
+          value: validatedValues[j]
+        });
+      }
+
+      // Sort by distance and take closest points
+      distances.sort((a, b) => a.distance - b.distance);
+      const neighbors = distances.slice(0, numPoints);
+
+      // Find maximum distance for weight calculation
+      const maxDistance = Math.max(...neighbors.map(d => d.distance));
+
+      // Calculate weights using tricube function
+      let sumWeights = 0;
+      let sumWeightedValues = 0;
+
+      neighbors.forEach(neighbor => {
+        // Tricube weight function: (1 - |u|^3)^3 where u is normalized distance
+        const u = maxDistance > 0 ? neighbor.distance / maxDistance : 0;
+        const weight = Math.pow(1 - Math.pow(u, 3), 3);
+        sumWeights += weight;
+        sumWeightedValues += weight * neighbor.value;
+      });
+
+      // Calculate weighted average
+      result[i] = sumWeights > 0 ? sumWeightedValues / sumWeights : validatedValues[i];
+    }
+
+    console.log("calculateLowess result:", {resultLength: result.length, firstFive: result.slice(0, 5)});
+    return result;
+  }
+
   async init() {
     console.log("Initializing Health Data App...");
     // Register the datalabels plugin for Chart.js
@@ -549,8 +614,23 @@ class HealthDataApp {
       });
     };
 
-    // Download CSV button - use event delegation since button is created dynamically
+    // Trend line type selection (Linear vs LOWESS) - use event delegation
     const self = this;
+    document.addEventListener("change", (e) => {
+      if (e.target.name === "trendLine") {
+        self.trendLineType = e.target.value;
+        // Re-render current chart with new trend line type
+        if (self.currentView === "daily") {
+          self.loadAndRenderTrendChart();
+        } else if (self.currentView === "monthly") {
+          if (self.lastAggregatedDays && self.lastSelectedMonths) {
+            self.renderAggregatedTrendChart(self.lastAggregatedDays, self.lastSelectedMonths);
+          }
+        }
+      }
+    });
+
+    // Download CSV button - use event delegation since button is created dynamically
     document.addEventListener("click", (e) => {
       console.log("Document click detected on:", e.target.id, e.target.tagName);
       if (e.target.id === "downloadCsvBtn" || e.target.closest("#downloadCsvBtn")) {
@@ -765,9 +845,22 @@ class HealthDataApp {
     const labels = chartData.map((d) => d.date);
     const totals = chartData.map((d) => d.total);
 
-    // Calculate linear regression for trend line
-    const regression = this.calculateLinearRegression(totals);
-    const trendLineData = this.generateTrendLine(totals, regression);
+    // Calculate trend line based on selected type
+    let trendLineData;
+    let trendLineLabel;
+    let trendLineColor;
+
+    if (this.trendLineType === "lowess") {
+      trendLineData = this.calculateLowess(totals);
+      trendLineLabel = "Trend Line (LOWESS)";
+      trendLineColor = "#5AC8FA";
+      console.log("LOWESS trend line data:", {length: trendLineData?.length, totalsLength: totals.length, data: trendLineData});
+    } else {
+      const regression = this.calculateLinearRegression(totals);
+      trendLineData = this.generateTrendLine(totals, regression);
+      trendLineLabel = "Trend Line (Linear Regression)";
+      trendLineColor = "#FF9500";
+    }
 
     // Determine chart type based on metric
     const isSteps = metricType === "step_count";
@@ -799,18 +892,18 @@ class HealthDataApp {
             type: chartType, // Ensure individual dataset type is correct
           },
           {
-            label: "Trend Line (Linear Regression)",
+            label: trendLineLabel,
             data: trendLineData,
-            borderColor: "#FF9500",
+            borderColor: trendLineColor,
             backgroundColor: "transparent",
             borderWidth: 2,
-            borderDash: [5, 5],
+            borderDash: this.trendLineType === "lowess" ? [] : [5, 5],
             fill: false,
-            tension: 0,
+            tension: this.trendLineType === "lowess" ? 0.4 : 0,
             pointRadius: 5,
             pointHoverRadius: 7,
             type: "line", // Always line for trend
-            pointBackgroundColor: "#FF9500",
+            pointBackgroundColor: trendLineColor,
             pointBorderColor: "#fff",
             pointBorderWidth: 2,
             pointStyle: "circle",
@@ -818,7 +911,7 @@ class HealthDataApp {
               display: true,
               align: "top",
               anchor: "end",
-              color: "#FF9500",
+              color: trendLineColor,
               font: {
                 weight: "bold",
                 size: 11,
@@ -921,7 +1014,19 @@ class HealthDataApp {
         </div>
         <div id="chartContainer" class="chart-container" style="display: none;">
           <div class="chart-header">
-            <h3>📈 Trend Analysis</h3>
+            <div class="chart-title-and-controls">
+              <h3>📈 Trend Analysis</h3>
+              <div class="trend-line-controls">
+                <label>
+                  <input type="radio" name="trendLine" value="linear" checked />
+                  Linear Regression
+                </label>
+                <label>
+                  <input type="radio" name="trendLine" value="lowess" />
+                  LOWESS
+                </label>
+              </div>
+            </div>
             <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
               📥 Download CSV
             </button>
@@ -951,7 +1056,19 @@ class HealthDataApp {
       </div>
       <div id="chartContainer" class="chart-container" style="display: none;">
         <div class="chart-header">
-          <h3>📈 Trend Analysis</h3>
+          <div class="chart-title-and-controls">
+            <h3>📈 Trend Analysis</h3>
+            <div class="trend-line-controls">
+              <label>
+                <input type="radio" name="trendLine" value="linear" checked />
+                Linear Regression
+              </label>
+              <label>
+                <input type="radio" name="trendLine" value="lowess" />
+                LOWESS
+              </label>
+            </div>
+          </div>
           <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
             📥 Download CSV
           </button>
@@ -1026,7 +1143,19 @@ class HealthDataApp {
       content.innerHTML = `
         <div id="chartContainer" class="chart-container" style="display: none;">
           <div class="chart-header">
-            <h3>📈 Trend Analysis</h3>
+            <div class="chart-title-and-controls">
+              <h3>📈 Trend Analysis</h3>
+              <div class="trend-line-controls">
+                <label>
+                  <input type="radio" name="trendLine" value="linear" checked />
+                  Linear Regression
+                </label>
+                <label>
+                  <input type="radio" name="trendLine" value="lowess" />
+                  LOWESS
+                </label>
+              </div>
+            </div>
             <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
               📥 Download CSV
             </button>
@@ -1049,7 +1178,19 @@ class HealthDataApp {
     let html = `
       <div id="chartContainer" class="chart-container" style="display: none;">
         <div class="chart-header">
-          <h3>📈 Trend Analysis</h3>
+          <div class="chart-title-and-controls">
+            <h3>📈 Trend Analysis</h3>
+            <div class="trend-line-controls">
+              <label>
+                <input type="radio" name="trendLine" value="linear" checked />
+                Linear Regression
+              </label>
+              <label>
+                <input type="radio" name="trendLine" value="lowess" />
+                LOWESS
+              </label>
+            </div>
+          </div>
           <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
             📥 Download CSV
           </button>
@@ -1110,7 +1251,19 @@ class HealthDataApp {
         </div>
         <div id="chartContainer" class="chart-container" style="display: none;">
           <div class="chart-header">
-            <h3>📈 Trend Analysis</h3>
+            <div class="chart-title-and-controls">
+              <h3>📈 Trend Analysis</h3>
+              <div class="trend-line-controls">
+                <label>
+                  <input type="radio" name="trendLine" value="linear" checked />
+                  Linear Regression
+                </label>
+                <label>
+                  <input type="radio" name="trendLine" value="lowess" />
+                  LOWESS
+                </label>
+              </div>
+            </div>
             <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
               📥 Download CSV
             </button>
@@ -1147,7 +1300,19 @@ class HealthDataApp {
       </div>
       <div id="chartContainer" class="chart-container" style="display: none;">
         <div class="chart-header">
-          <h3>📈 Trend Analysis</h3>
+          <div class="chart-title-and-controls">
+            <h3>📈 Trend Analysis</h3>
+            <div class="trend-line-controls">
+              <label>
+                <input type="radio" name="trendLine" value="linear" checked />
+                Linear Regression
+              </label>
+              <label>
+                <input type="radio" name="trendLine" value="lowess" />
+                LOWESS
+              </label>
+            </div>
+          </div>
           <button id="downloadCsvBtn" class="btn btn-secondary" title="Download chart data as CSV">
             📥 Download CSV
           </button>
@@ -1322,9 +1487,21 @@ class HealthDataApp {
     });
     const totals = dataToDisplay.map(d => d.total);
 
-    // Calculate linear regression for trend line
-    const regression = this.calculateLinearRegression(totals);
-    const trendLineData = this.generateTrendLine(totals, regression);
+    // Calculate trend line based on selected type
+    let trendLineData;
+    let trendLineLabel;
+    let trendLineColor;
+
+    if (this.trendLineType === "lowess") {
+      trendLineData = this.calculateLowess(totals);
+      trendLineLabel = "Trend Line (LOWESS)";
+      trendLineColor = "#5AC8FA";
+    } else {
+      const regression = this.calculateLinearRegression(totals);
+      trendLineData = this.generateTrendLine(totals, regression);
+      trendLineLabel = "Trend Line (Linear Regression)";
+      trendLineColor = "#FF9500";
+    }
 
     // Determine chart type based on metric
     const isSteps = this.currentMetricType === "step_count";
@@ -1358,18 +1535,18 @@ class HealthDataApp {
             type: chartType,
           },
           {
-            label: "Trend Line (Linear Regression)",
+            label: trendLineLabel,
             data: trendLineData,
-            borderColor: "#FF9500",
+            borderColor: trendLineColor,
             backgroundColor: "transparent",
             borderWidth: 2,
-            borderDash: [5, 5],
+            borderDash: this.trendLineType === "lowess" ? [] : [5, 5],
             fill: false,
-            tension: 0,
+            tension: this.trendLineType === "lowess" ? 0.4 : 0,
             pointRadius: 5,
             pointHoverRadius: 7,
             type: "line",
-            pointBackgroundColor: "#FF9500",
+            pointBackgroundColor: trendLineColor,
             pointBorderColor: "#fff",
             pointBorderWidth: 2,
             pointStyle: "circle",
@@ -1377,7 +1554,7 @@ class HealthDataApp {
               display: true,
               align: "top",
               anchor: "end",
-              color: "#FF9500",
+              color: trendLineColor,
               font: {
                 weight: "bold",
                 size: 11,
