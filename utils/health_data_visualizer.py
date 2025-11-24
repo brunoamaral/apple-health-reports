@@ -298,9 +298,16 @@ if HAS_TKINTER:
 				self.status_bar.config(text="Generating charts...")
 				self.root.update()
 				
-				# Set style
+				# Set style and improve rendering quality
 				plt.style.use('seaborn-v0_8-darkgrid')
 				sns.set_palette("husl")
+				
+				# Enable better font rendering
+				import matplotlib as mpl
+				mpl.rcParams['text.antialiased'] = True
+				mpl.rcParams['figure.facecolor'] = 'white'
+				mpl.rcParams['axes.facecolor'] = '#f7f7f7'
+				mpl.rcParams['font.size'] = 10
 				
 				# Create new window for charts
 				chart_window = tk.Toplevel(self.root)
@@ -315,50 +322,50 @@ if HAS_TKINTER:
 				tab1 = ttk.Frame(notebook)
 				notebook.add(tab1, text="Timeline")
 				
-				fig1, axes1 = plt.subplots(3, 1, figsize=(12, 10))
+				fig1, axes1 = plt.subplots(3, 1, figsize=(13, 10), dpi=100)
 				
 				# Plot steps
 				ax1 = axes1[0]
 				ax1.plot(self.steps_df['Date'], self.steps_df['Value'], 
-						marker='o', markersize=3, linewidth=1, alpha=0.7)
+						marker='o', markersize=4, linewidth=1.5, alpha=0.7)
 				ax1.axvline(x=self.medication_start, color='red', linestyle='--', 
 						   linewidth=2, label='Medication Start')
 				ax1.axhline(y=self.steps_df[self.steps_df['Date'] < self.medication_start]['Value'].mean(), 
 						   color='blue', linestyle=':', alpha=0.5, label='Pre-medication avg')
 				ax1.axhline(y=self.steps_df[self.steps_df['Date'] >= self.medication_start]['Value'].mean(), 
 						   color='green', linestyle=':', alpha=0.5, label='Post-medication avg')
-				ax1.set_ylabel('Steps per Day')
-				ax1.set_title('Daily Steps: Before vs After Medication', fontsize=14, fontweight='bold')
+				ax1.set_ylabel('Steps per Day', fontsize=11, fontweight='bold')
+				ax1.set_title('Daily Steps: Before vs After Medication', fontsize=13, fontweight='bold')
 				ax1.legend(loc='upper left')
 				ax1.grid(True, alpha=0.3)
 				
 				# Plot stand hours
 				ax2 = axes1[1]
 				ax2.plot(self.stand_hours_df['Date'], self.stand_hours_df['Value'], 
-						marker='s', markersize=3, linewidth=1, alpha=0.7, color='orange')
+						marker='s', markersize=4, linewidth=1.5, alpha=0.7, color='orange')
 				ax2.axvline(x=self.medication_start, color='red', linestyle='--', linewidth=2)
 				ax2.axhline(y=12, color='purple', linestyle='-', alpha=0.3, label='12-hour goal')
 				ax2.axhline(y=self.stand_hours_df[self.stand_hours_df['Date'] < self.medication_start]['Value'].mean(), 
 						   color='blue', linestyle=':', alpha=0.5)
 				ax2.axhline(y=self.stand_hours_df[self.stand_hours_df['Date'] >= self.medication_start]['Value'].mean(), 
 						   color='green', linestyle=':', alpha=0.5)
-				ax2.set_ylabel('Stand Hours per Day')
-				ax2.set_title('Stand Hours: Before vs After Medication', fontsize=14, fontweight='bold')
+				ax2.set_ylabel('Stand Hours per Day', fontsize=11, fontweight='bold')
+				ax2.set_title('Stand Hours: Before vs After Medication', fontsize=13, fontweight='bold')
 				ax2.legend(loc='upper left')
 				ax2.grid(True, alpha=0.3)
 				
 				# Plot stand time
 				ax3 = axes1[2]
 				ax3.plot(self.stand_time_df['Date'], self.stand_time_df['Value'], 
-						marker='^', markersize=3, linewidth=1, alpha=0.7, color='green')
+						marker='^', markersize=4, linewidth=1.5, alpha=0.7, color='green')
 				ax3.axvline(x=self.medication_start, color='red', linestyle='--', linewidth=2)
 				ax3.axhline(y=self.stand_time_df[self.stand_time_df['Date'] < self.medication_start]['Value'].mean(), 
 						   color='blue', linestyle=':', alpha=0.5)
 				ax3.axhline(y=self.stand_time_df[self.stand_time_df['Date'] >= self.medication_start]['Value'].mean(), 
 						   color='green', linestyle=':', alpha=0.5)
-				ax3.set_ylabel('Stand Time (minutes/day)')
-				ax3.set_xlabel('Date')
-				ax3.set_title('Stand Time: Before vs After Medication', fontsize=14, fontweight='bold')
+				ax3.set_ylabel('Stand Time (minutes/day)', fontsize=11, fontweight='bold')
+				ax3.set_xlabel('Date', fontsize=11, fontweight='bold')
+				ax3.set_title('Stand Time: Before vs After Medication', fontsize=13, fontweight='bold')
 				ax3.grid(True, alpha=0.3)
 				
 				for ax in axes1:
@@ -377,7 +384,7 @@ if HAS_TKINTER:
 				tab2 = ttk.Frame(notebook)
 				notebook.add(tab2, text="7-Day Rolling Average")
 				
-				fig2, axes2 = plt.subplots(3, 1, figsize=(12, 10))
+				fig2, axes2 = plt.subplots(3, 1, figsize=(13, 10), dpi=100)
 				window = 7
 				
 				# Calculate rolling averages
@@ -390,11 +397,11 @@ if HAS_TKINTER:
 				ax1.plot(self.steps_df['Date'], self.steps_df['Value'], 
 						marker='o', markersize=2, linewidth=0.5, alpha=0.3, label='Daily values')
 				ax1.plot(steps_rolling.index, steps_rolling.values, 
-						linewidth=2, label='7-day rolling avg', color='navy')
+						linewidth=2.5, label='7-day rolling avg', color='navy')
 				ax1.axvline(x=self.medication_start, color='red', linestyle='--', 
 						   linewidth=2, label='Medication Start')
-				ax1.set_ylabel('Steps per Day')
-				ax1.set_title('Daily Steps with 7-Day Rolling Average', fontsize=14, fontweight='bold')
+				ax1.set_ylabel('Steps per Day', fontsize=11, fontweight='bold')
+				ax1.set_title('Daily Steps with 7-Day Rolling Average', fontsize=13, fontweight='bold')
 				ax1.legend(loc='upper left')
 				ax1.grid(True, alpha=0.3)
 				
@@ -402,11 +409,11 @@ if HAS_TKINTER:
 				ax2.plot(self.stand_hours_df['Date'], self.stand_hours_df['Value'], 
 						marker='s', markersize=2, linewidth=0.5, alpha=0.3, label='Daily values', color='orange')
 				ax2.plot(hours_rolling.index, hours_rolling.values, 
-						linewidth=2, label='7-day rolling avg', color='darkorange')
+						linewidth=2.5, label='7-day rolling avg', color='darkorange')
 				ax2.axvline(x=self.medication_start, color='red', linestyle='--', linewidth=2)
 				ax2.axhline(y=12, color='purple', linestyle='-', alpha=0.3, label='12-hour goal')
-				ax2.set_ylabel('Stand Hours per Day')
-				ax2.set_title('Stand Hours with 7-Day Rolling Average', fontsize=14, fontweight='bold')
+				ax2.set_ylabel('Stand Hours per Day', fontsize=11, fontweight='bold')
+				ax2.set_title('Stand Hours with 7-Day Rolling Average', fontsize=13, fontweight='bold')
 				ax2.legend(loc='upper left')
 				ax2.grid(True, alpha=0.3)
 				
@@ -414,11 +421,11 @@ if HAS_TKINTER:
 				ax3.plot(self.stand_time_df['Date'], self.stand_time_df['Value'], 
 						marker='^', markersize=2, linewidth=0.5, alpha=0.3, label='Daily values', color='green')
 				ax3.plot(time_rolling.index, time_rolling.values, 
-						linewidth=2, label='7-day rolling avg', color='darkgreen')
+						linewidth=2.5, label='7-day rolling avg', color='darkgreen')
 				ax3.axvline(x=self.medication_start, color='red', linestyle='--', linewidth=2)
-				ax3.set_ylabel('Stand Time (minutes/day)')
-				ax3.set_xlabel('Date')
-				ax3.set_title('Stand Time with 7-Day Rolling Average', fontsize=14, fontweight='bold')
+				ax3.set_ylabel('Stand Time (minutes/day)', fontsize=11, fontweight='bold')
+				ax3.set_xlabel('Date', fontsize=11, fontweight='bold')
+				ax3.set_title('Stand Time with 7-Day Rolling Average', fontsize=13, fontweight='bold')
 				ax3.legend(loc='upper left')
 				ax3.grid(True, alpha=0.3)
 				
@@ -438,7 +445,7 @@ if HAS_TKINTER:
 				tab3 = ttk.Frame(notebook)
 				notebook.add(tab3, text="Distribution Comparison")
 				
-				fig3, axes3 = plt.subplots(1, 3, figsize=(12, 5))
+				fig3, axes3 = plt.subplots(1, 3, figsize=(14, 5), dpi=100)
 				
 				# Prepare data for box plots
 				for df in [self.steps_df, self.stand_hours_df, self.stand_time_df]:
