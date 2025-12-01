@@ -156,6 +156,16 @@ class DatePicker {
     }
     
     this.calendar.appendChild(daysContainer);
+    
+    // Add footer with Apply button
+    const footer = document.createElement('div');
+    footer.className = 'calendar-footer';
+    const applyBtn = document.createElement('button');
+    applyBtn.textContent = 'Apply';
+    applyBtn.className = 'calendar-apply-btn';
+    applyBtn.onclick = () => this.applySelection();
+    footer.appendChild(applyBtn);
+    this.calendar.appendChild(footer);
   }
 
   previousMonth() {
@@ -170,16 +180,23 @@ class DatePicker {
 
   selectDate(date) {
     this.selectedDate = new Date(date);
-    this.input.value = this.formatDateToYYYYMMDD(date);
-    this.closeCalendar();
-    
-    // Trigger change event
-    this.input.dispatchEvent(new Event('change', { bubbles: true }));
+    this.updateInputDisplay();
+    this.renderCalendar(); // Keep calendar open
     
     // Re-render other date picker if it exists to show range
     if (this.otherDatePicker) {
       this.otherDatePicker.renderCalendar();
     }
+  }
+
+  updateInputDisplay() {
+    this.input.value = this.formatDateToYYYYMMDD(this.selectedDate);
+  }
+
+  applySelection() {
+    this.closeCalendar();
+    // Trigger change event
+    this.input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   formatDateToYYYYMMDD(date) {
@@ -304,6 +321,22 @@ class MonthPicker {
     });
     
     this.calendar.appendChild(monthsContainer);
+    
+    // Add footer with Apply button
+    const footer = document.createElement('div');
+    footer.className = 'calendar-footer';
+    const applyBtn = document.createElement('button');
+    applyBtn.textContent = 'Apply';
+    applyBtn.className = 'calendar-apply-btn';
+    applyBtn.onclick = () => this.applySelection();
+    footer.appendChild(applyBtn);
+    this.calendar.appendChild(footer);
+  }
+
+  applySelection() {
+    this.closeCalendar();
+    // Trigger change event when Apply is clicked
+    this.input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   previousYear() {
@@ -322,8 +355,18 @@ class MonthPicker {
     } else {
       this.selectedMonths.add(monthKey);
     }
-    this.updateDisplay();
+    this.updateDisplayWithoutTrigger();
     this.renderCalendar();
+  }
+
+  updateDisplayWithoutTrigger() {
+    if (this.selectedMonths.size === 0) {
+      this.input.value = '';
+    } else {
+      const sortedMonths = Array.from(this.selectedMonths).sort();
+      this.input.value = sortedMonths.join(', ');
+    }
+    // Don't trigger change event - wait for Apply button
   }
 
   updateDisplay() {
